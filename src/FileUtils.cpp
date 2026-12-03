@@ -1,4 +1,5 @@
 #include <AsyncLoad/FileUtils.hpp>
+#include <AsyncLoad/util/Encoding.hpp>
 #include <Geode/utils/StringBuffer.hpp>
 #include <Geode/modify/CCFileUtils.hpp>
 #include <memory>
@@ -133,7 +134,10 @@ struct HookedFileUtils : public Modify<HookedFileUtils, CCFileUtils> {
         auto vec = std::make_shared<std::vector<std::string>>();
         vec->reserve(paths.size());
         for (const auto& p : paths) {
-            vec->emplace_back(p);
+            // CCFileUtils stores search paths as ACP, we want to store them as UTF-8 as our entire API is UTF-8
+            // TODO maybe check if utf8 before converting
+            ToUtf8 utf8{p};
+            vec->emplace_back(utf8.take());
         }
 
         *g_searchPaths.lock() = std::move(vec);

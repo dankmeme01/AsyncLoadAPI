@@ -1,5 +1,6 @@
 #include <AsyncLoad/Manager.hpp>
 #include <AsyncLoad/FileUtils.hpp>
+#include <AsyncLoad/util/Encoding.hpp>
 #include <asp/thread/ThreadPool.hpp>
 #include <Geode/utils/StringMap.hpp>
 #include <Geode/loader/GameEvent.hpp>
@@ -8,6 +9,7 @@
 #include "tasks/TextureTask.hpp"
 #include "tasks/SpriteFramesTask.hpp"
 #include "OpenGL.hpp"
+#include <util/TextureCache.hpp>
 
 #include <Geode/modify/LoadingLayer.hpp>
 
@@ -180,8 +182,7 @@ Ref<CCTexture2D> getTexture(std::string_view path) {
         p += ".png";
     }
 
-    auto fullPath = fullPathForFilename(p);
-    return (CCTexture2D*)CCTextureCache::get()->m_pTextures->objectForKey(fullPath);
+    return AsyncLoad::getCachedTexture(fullPathForFilename(p));
 }
 
 $on_game(TexturesUnloaded) {

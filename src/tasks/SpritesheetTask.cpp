@@ -1,6 +1,7 @@
 #include "SpritesheetTask.hpp"
 #include <AsyncLoad/FileUtils.hpp>
 #include <util/Setting.hpp>
+#include <util/TextureCache.hpp>
 #include <gtl/phmap.hpp>
 
 using namespace geode::prelude;
@@ -109,8 +110,7 @@ static void handleCandidatePlistResult(SpritesheetState& state, std::string_view
 
         // since we have the full png path (which is a cctexturecache key), we can check if the texture is cached right away,
         // because this function runs on main thread
-        auto tc = CCTextureCache::get();
-        Ref pngTexture = (CCTexture2D*)tc->m_pTextures->objectForKey(png);
+        Ref pngTexture = AsyncLoad::getCachedTexture(png);
 
         state.m_mergeCandidates.emplace_back(MergeCandidate {
             .index = index,
@@ -133,7 +133,7 @@ static void handleCandidatePngResult(SpritesheetState& state, size_t idx, Result
         load.texture = std::move(*result);
 
         // add to cache because we are using submitTextureLoad
-        CCTextureCache::get()->m_pTextures->setObject(load.texture, load.path);
+        AsyncLoad::setCachedTexture(load.path, load.texture);
     } else {
         log::warn("Failed to load '{}' for spritesheet merge: {}", state.m_pendingTextureLoads[idx].path, result.unwrapErr());
     }

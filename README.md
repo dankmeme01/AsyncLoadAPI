@@ -108,6 +108,7 @@ This is a list of what Async Load does, and what cocos2d-x doesn't do or does mu
 * Fast parser of `.plist` spritesheets using pugixml (~9x faster, non-Apple)
 * Blazingly fast parsing of binary `.plist` spritesheets using `NSPropertyListSerialization` (Apple)
 * Texture Loader-style merging of other spritesheets with same name
+* Full UTF-8 support with all functions taking and returning a UTF-8 path, instead of system defined encodings (Windows)
 
 ## Roadmap
 

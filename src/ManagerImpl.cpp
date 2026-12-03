@@ -2,6 +2,7 @@
 #include "tasks/TaskGroup.hpp"
 #include "OpenGL.hpp"
 #include <Geode/loader/Log.hpp>
+#include <util/TextureCache.hpp>
 
 using namespace geode;
 
@@ -268,14 +269,12 @@ void ALManager::Impl::resumeTask(uint64_t id, bool mainThread) {
 }
 
 TaskHandle ALManager::Impl::loadTextureInner(std::string_view path, TextureLoadParams::Callback callback, bool fullPath, bool eager) {
-    auto tc = CCTextureCache::get();
-
     std::string fp{path};
     if (!fullPath) {
         fp = fullPathForFilename(path);
     }
 
-    auto cachedTex = static_cast<CCTexture2D*>(tc->m_pTextures->objectForKey(fp));
+    auto cachedTex = AsyncLoad::getCachedTexture(fp);
     if (cachedTex) {
         AL_TRACE("loadTexture: cache hit for '{}'", fp);
 
@@ -297,11 +296,11 @@ TaskHandle ALManager::Impl::loadTextureInner(std::string_view path, TextureLoadP
 
     AL_TRACE_NOISY("loadTexture: creating task for texture '{}'", fp);
     return this->createAndSubmitTask<TextureTask>(
-        [cb = std::move(callback), fp, tc](auto result) mutable {
+        [cb = std::move(callback), fp](auto result) mutable {
             if (!result) return cb(std::move(result));
 
             auto tex = std::move(result).unwrap();
-            tc->m_pTextures->setObject(tex, fp);
+            AsyncLoad::setCachedTexture(fp, tex);
             cb(Ok(tex));
         },
         TextureLoadParams{

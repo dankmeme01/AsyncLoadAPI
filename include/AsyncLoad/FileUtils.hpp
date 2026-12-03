@@ -72,6 +72,8 @@ AL_EXPORT(geode::Result<FileMetadata>, getFileMetadata, (
 
 /// Gets the cocos search paths in a thread-safe way, allowing you to manually do file/path interactions,
 /// without needing the main thread to access CCFileUtils.
+///
+/// Notably, like all other functions in this API, this returns paths in UTF-8 encoding, which is different from cocos.
 AL_EXPORT(std::shared_ptr<std::vector<std::string>>, getSearchPaths, (), ());
 
 /// Returns whether any texture packs are loaded. This is mostly a heuristic, a `false` return does not guarantee the user is using vanilla resources,
