@@ -31,6 +31,10 @@ ALManager& ALManager::get() {
     return *inst;
 }
 
+ALManager& ALManager::getInstance() {
+    return get();
+}
+
 TaskHandle ALManager::submitImageLoad(ImageLoadParams&& params) {
     auto cb = std::move(params.callback);
     return m_impl->createAndSubmitTask<ImageTask>(std::move(cb), std::move(params));

@@ -139,7 +139,17 @@ class AL_DLL ALManager final {
 public:
     struct Impl;
 
+    /// TODO: forgot to make `get` an event export in v1, so this exists as a temp helper
+    /// In a future version we replace `get` with this but that breaks abi
+    AL_EXPORT_MEMBER_STATIC(ALManager&, getInstance, (), ());
+
+#ifndef AL_CAN_LINK
+    static ALManager& get() {
+        return getInstance();
+    }
+#else
     static ALManager& get();
+#endif
 
     ALManager(const ALManager&) = delete;
     ALManager& operator=(const ALManager&) = delete;
