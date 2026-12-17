@@ -31,8 +31,8 @@ ALManager& ALManager::get() {
     return *inst;
 }
 
-ALManager& ALManager::getInstance() {
-    return get();
+ALManager* ALManager::getInstance() {
+    return &get();
 }
 
 TaskHandle ALManager::submitImageLoad(ImageLoadParams&& params) {

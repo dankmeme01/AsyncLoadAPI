@@ -6,6 +6,7 @@
 #include "Task.hpp"
 #include "util/EventDefine.hpp"
 #include <Geode/utils/cocos.hpp>
+#include <Geode/utils/terminate.hpp>
 
 namespace AsyncLoad {
 
@@ -141,11 +142,16 @@ public:
 
     /// TODO: forgot to make `get` an event export in v1, so this exists as a temp helper
     /// In a future version we replace `get` with this but that breaks abi
-    AL_EXPORT_MEMBER_STATIC(ALManager&, getInstance, (), ());
+    AL_EXPORT_MEMBER_STATIC(ALManager*, getInstance, (), ());
 
 #ifndef AL_CAN_LINK
     static ALManager& get() {
-        return getInstance();
+        auto ptr = getInstance();
+        if (!ptr) {
+            geode::utils::terminate("Tried calling ALManager::get when AsyncLoad is not loaded");
+        }
+
+        return *ptr;
     }
 #else
     static ALManager& get();

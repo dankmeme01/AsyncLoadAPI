@@ -1,37 +1,11 @@
 #ifndef __APPLE__
 
 #include <AsyncLoad/SpriteFrames.hpp>
-#include <AsyncLoad/util/hash.hpp>
-#include <AsyncLoad/util/Parse.hpp>
-#include <pugixml.hpp>
+#include "XMLCommon.hpp"
 
 using namespace geode::prelude;
 
-// This is to ensure that Geode's pugixml header is not included
-static_assert(std::is_trivially_destructible_v<pugi::xml_node>);
-
 namespace AsyncLoad {
-
-template <typename T>
-std::optional<T> parseNode(pugi::xml_node node) {
-    auto str = node.child_value();
-
-    if constexpr (std::is_same_v<T, float>) {
-        return geode::utils::numFromString<float>(str).ok();
-    } else if constexpr (std::is_same_v<T, int>) {
-        return geode::utils::numFromString<int>(str).ok();
-    } else if constexpr (std::is_same_v<T, bool>) {
-        return std::string_view{node.name()} == "true";
-    } else if constexpr (std::is_same_v<T, CCPoint> || std::is_same_v<T, CCSize>) {
-        return parsePoint(str);
-    } else if constexpr(std::is_same_v<T, CCRect>) {
-        return parseRect(str);
-    } else {
-        static_assert(std::is_void_v<T>, "unsupported type");
-    }
-}
-
-# define assign_or_bail(var, val) if (auto _res = (val)) { var = std::move(_res).value(); } else { return false; }
 
 bool parseSpriteFrameV0(pugi::xml_node node, SpriteFrame& sframe) {
     sframe.textureRotated = false;
@@ -190,34 +164,12 @@ bool parseSpriteFrame(pugi::xml_node node, SpriteFrame& sframe, int format) {
 }
 
 Result<SpriteFrameData> parseSpriteFrames(void* data, size_t size, const ParseSpriteFramesOptions& options) {
+    auto [doc, root] = GEODE_UNWRAP(parsePlistDict(data, size, options.passBufferOwnership));
+
     SpriteFrameData sfdata;
-
-    pugi::xml_parse_result result;
-    pugi::xml_document doc;
-
-    if (options.passBufferOwnership) {
-        result = doc.load_buffer_inplace_own(data, size);
-    } else {
-        result = doc.load_buffer_inplace(data, size);
-    }
-
-    if (!result) {
-        return Err("Failed to parse XML: {}", result.description());
-    }
-
-    pugi::xml_node plist = doc.child("plist");
-    if (!plist) {
-        return Err("Failed to find root <plist> node");
-    }
-
-    pugi::xml_node rootDict = plist.child("dict");
-    if (!rootDict) {
-        return Err("Failed to find root <dict> node");
-    }
-
     pugi::xml_node frames, metadata;
 
-    for (pugi::xml_node keyNode = rootDict.child("key"); keyNode; keyNode = keyNode.next_sibling("key")) {
+    for (pugi::xml_node keyNode = root.child("key"); keyNode; keyNode = keyNode.next_sibling("key")) {
         auto keyName = keyNode.child_value();
 
         // the corresponding value node
