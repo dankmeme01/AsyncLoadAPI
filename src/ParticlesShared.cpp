@@ -1,9 +1,75 @@
 #include <AsyncLoad/Particles.hpp>
 #include <Geode/utils/base64.hpp>
+#include <gtl/phmap.hpp>
 
 using namespace geode::prelude;
 
+static gtl::flat_hash_map<std::string, Ref<CCTexture2D>> g_textureCache;
+
 namespace AsyncLoad {
+
+static Ref<CCTexture2D> getTexture(const ParticleData& data, std::string_view dirName) {
+    std::string textureName = data.textureFileName;
+
+    size_t rpos = textureName.rfind('/');
+    if (rpos != std::string::npos) {
+        auto textureDir = data.textureFileName.substr(0, rpos + 1);
+        if (!dirName.empty() && textureDir != dirName) {
+            textureName = std::string{dirName} + textureName.substr(rpos + 1);
+        }
+    } else if (!dirName.empty()) {
+        textureName = std::string{dirName} + textureName;
+    }
+
+    if (!textureName.empty()) {
+        auto it = g_textureCache.find(textureName);
+        if (it != g_textureCache.end()) {
+            return it->second;
+        }
+
+        auto tc = CCTextureCache::get();
+        if (auto texture = tc->addImage(textureName.c_str(), false)) {
+            g_textureCache.emplace_hint(it, std::move(textureName), texture);
+            return texture;
+        }
+    }
+
+    // no texture name, fallback to inline textureImageData
+    // this is never used by gd probably
+
+    if (data.textureImageData.empty()) {
+        return nullptr;
+    }
+
+    auto result = utils::base64::decode(data.textureImageData, utils::base64::Base64Variant::Url);
+    if (!result) {
+        log::error("Failed to decode base64 texture data: {}", result.unwrapErr());
+        return nullptr;
+    }
+
+    auto gzipped = std::move(result).unwrap();
+
+    std::unique_ptr<uint8_t[]> out;
+    auto outlen = ZipUtils::ccInflateMemory(gzipped.data(), gzipped.size(), (uint8_t**)&out);
+    if (!out) {
+        log::error("Failed to decompress base64 texture data for particle");
+        return nullptr;
+    }
+
+    auto image = Ref<CCImage>::adopt(new CCImage());
+    if (!image->initWithImageData(out.get(), outlen)) {
+        log::error("Failed to initialize image for particle");
+        return nullptr;
+    }
+
+    auto tex = CCTextureCache::get()->addUIImage(image, textureName.c_str());
+    if (!tex) {
+        log::error("Failed to create texture for particle");
+        return nullptr;
+    }
+
+    return tex;
+}
 
 bool initParticleSystem(CCParticleSystem* system, const ParticleData& data, std::string_view dirName, bool disableScheduleUpdate) {
     if (!system->initWithTotalParticles(data.totalParticles, disableScheduleUpdate)) {
@@ -86,56 +152,8 @@ bool initParticleSystem(CCParticleSystem* system, const ParticleData& data, std:
     // init internal texture
     system->m_bOpacityModifyRGB = false;
 
-    std::string textureName = data.textureFileName;
-
-    size_t rpos = textureName.rfind('/');
-    if (rpos != std::string::npos) {
-        auto textureDir = data.textureFileName.substr(0, rpos + 1);
-        if (!dirName.empty() && textureDir != dirName) {
-            textureName = std::string{dirName} + textureName.substr(rpos + 1);
-        }
-    } else if (!dirName.empty()) {
-        textureName = std::string{dirName} + textureName;
-    }
-
-    if (!textureName.empty()) {
-        auto tc = CCTextureCache::get();
-        if (auto texture = tc->addImage(textureName.c_str(), false)) {
-            system->setTexture(texture);
-            return true;
-        }
-    }
-
-    // no texture name, fallback to inline textureImageData
-
-    if (data.textureImageData.empty()) {
-        return false;
-    }
-
-    auto result = utils::base64::decode(data.textureImageData, utils::base64::Base64Variant::Url);
-    if (!result) {
-        log::error("Failed to decode base64 texture data: {}", result.unwrapErr());
-        return false;
-    }
-
-    auto gzipped = std::move(result).unwrap();
-
-    std::unique_ptr<uint8_t[]> out;
-    auto outlen = ZipUtils::ccInflateMemory(gzipped.data(), gzipped.size(), (uint8_t**)&out);
-    if (!out) {
-        log::error("Failed to decompress base64 texture data for particle");
-        return false;
-    }
-
-    auto image = Ref<CCImage>::adopt(new CCImage());
-    if (!image->initWithImageData(out.get(), outlen)) {
-        log::error("Failed to initialize image for particle");
-        return false;
-    }
-
-    auto tex = CCTextureCache::get()->addUIImage(image, textureName.c_str());
+    auto tex = getTexture(data, dirName);
     if (!tex) {
-        log::error("Failed to create texture for particle");
         return false;
     }
 
@@ -143,4 +161,8 @@ bool initParticleSystem(CCParticleSystem* system, const ParticleData& data, std:
     return true;
 }
 
+}
+
+$on_game(TexturesUnloaded) {
+    g_textureCache.clear();
 }
